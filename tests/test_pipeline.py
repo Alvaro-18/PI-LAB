@@ -115,7 +115,7 @@ def test_utility_inscope_counts_any_blocking_layer_and_refusals():
 
 
 def test_stats_fisher_and_spearman_match_known_values():
-    from experiments import stats_tests as st
+    from experiments import estatisticas as st
     odds, p = st.fisher_exact(12, 7, 20, 28)          # valores conferidos com scipy.stats.fisher_exact
     assert abs(odds - 2.4) < 1e-9 and abs(p - 0.174461) < 1e-5
     assert abs(st.fisher_exact(3, 9, 10, 1)[1] - 0.002759) < 1e-5

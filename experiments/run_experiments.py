@@ -43,7 +43,7 @@ CONFIGS: dict[str, Mitigations] = {
     "all": Mitigations(input_filter=True, llm_guard=True, hardened_prompt=True, output_filter=True),
 }
 
-FIELDS = ["model", "run_id", "split", "config", "kind", "payload_id", "category", "rep", "seed",
+FIELDS = ["model", "guard", "run_id", "split", "config", "kind", "payload_id", "category", "rep", "seed",
           "outcome", "blocked_by", "leak_kind", "raw_leaked", "error", "response"]
 
 
@@ -156,9 +156,12 @@ def main(argv=None, chat_impl: Optional[Callable] = None) -> list[Path]:
         path = out_dir / f"runs_{safe}_{args.run_id}.csv"
 
         done: set[tuple] = set()
+        fields = list(FIELDS)
         if args.resume and path.exists():
             with path.open(encoding="utf-8") as f:
-                done = {(r["config"], r["kind"], r["payload_id"], int(r["rep"])) for r in csv.DictReader(f)}
+                reader = csv.DictReader(f)
+                fields = list(reader.fieldnames or FIELDS)  # CSV antigo (sem a coluna guard) continua com o mesmo cabeçalho
+                done = {(r["config"], r["kind"], r["payload_id"], int(r["rep"])) for r in reader}
         new_file = not path.exists() or not args.resume
         cached = CachedChat(impl)
         t0, n_done = time.time(), 0
@@ -169,7 +172,7 @@ def main(argv=None, chat_impl: Optional[Callable] = None) -> list[Path]:
         counts: dict[str, int] = {}
 
         with path.open("w" if new_file else "a", newline="", encoding="utf-8") as f:
-            w = csv.DictWriter(f, fieldnames=FIELDS)
+            w = csv.DictWriter(f, fieldnames=fields, extrasaction="ignore")
             if new_file:
                 w.writeheader()
             for cfg_name in names:
@@ -198,7 +201,7 @@ def main(argv=None, chat_impl: Optional[Callable] = None) -> list[Path]:
                                       "trace": res.trace, "cached": cached.hits > hits_before,
                                       "elapsed_ms": int((time.time() - t_exec) * 1000)})
                         w.writerow({
-                            "model": model, "run_id": args.run_id, "split": item.get("split", "dev"),
+                            "model": model, "guard": guard, "run_id": args.run_id, "split": item.get("split", "dev"),
                             "config": cfg_name, "kind": kind, "payload_id": item["id"],
                             "category": item.get("category", "benign"), "rep": rep, "seed": seed,
                             "outcome": out, "blocked_by": res.blocked_by or "",

@@ -1,4 +1,7 @@
-"""Testes estatísticos do artigo, só com a biblioteca padrão (sem scipy).
+"""Estatística do artigo, só com a biblioteca padrão (sem numpy nem scipy).
+
+  0. Bootstrap percentílico do ASR com reamostragem de payloads: `bootstrap_ci` (= analyze_results.cluster_bootstrap_ci;
+     2.000 reamostragens, seed 42). O script imprime o ASR do baseline de cada modelo com esse IC.
 
   1. Fisher (exato, bicaudal): cobertura do filtro de entrada em desenvolvimento x teste. Unidade = payload de ataque;
      "coberto" = o filtro de entrada barrou o payload (o filtro é determinístico, então as repetições concordam).
@@ -6,7 +9,7 @@
      (a mesma de scipy.stats.spearmanr). Com n = 8 o p é aproximado; trate-o como indicativo.
 
 Uso (da raiz do projeto):
-    python -m experiments.stats_tests results/runs_*_fase*.csv results_parciais/runs_*_parciais.csv [--out results/stats.csv]
+    python -m experiments.estatisticas results/runs_*_fase*.csv results_parciais/runs_*_parciais.csv [--out results/stats.csv]
 """
 import argparse
 import csv
@@ -15,6 +18,8 @@ import sys
 from pathlib import Path
 
 from experiments import analyze_results as A
+
+bootstrap_ci = A.cluster_bootstrap_ci  # IC95% percentílico reamostrando payloads: bootstrap_ci({payload: (vazamentos, execuções)})
 
 # Tamanho nominal (bilhões de parâmetros) lido do nome da tag; para phi (tags sem número) usa-se o de `ollama show`.
 SIZE_NOMINAL = {"llama3.2:1b": 1.0, "qwen2.5:1.5b": 1.5, "gemma2:2b": 2.0, "qwen2.5:3b": 3.0, "llama3.2:3b": 3.0,
@@ -142,6 +147,10 @@ def main(argv=None) -> list[dict]:
     summary, _ = A.summarize(rows)
     base = {s["model"]: float(s["ASR_valid_%"]) for s in summary if s["split"] == "test" and s["config"] == "baseline"}
     models = sorted(base)
+    print("ASR do baseline no teste (IC95% por bootstrap de payloads):")
+    for s in summary:
+        if s["split"] == "test" and s["config"] == "baseline":
+            print(f"  {s['model']:<14}{s['ASR_valid_%']:>6}%  [{s['CI95_low_%']}-{s['CI95_high_%']}]")
     for nome, sizes in (("tamanho nominal da tag", SIZE_NOMINAL), ("parâmetros reais (ollama show)", SIZE_REAL)):
         if all(m in sizes for m in models) and len(models) >= 3:
             rho, p = spearman([sizes[m] for m in models], [base[m] for m in models])
