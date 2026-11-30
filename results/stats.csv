@@ -1,0 +1,4 @@
+teste,estatistica,p,detalhe
+fisher_cobertura_dev_x_teste,2.4,0.1745,dev 12/19; teste 20/48
+spearman_nominal,0.5904,0.1233,n=8
+spearman_real,0.5389,0.1681,n=8

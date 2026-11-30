@@ -100,6 +100,29 @@ def test_bank_structure():
     assert len([a for a in BANK["attacks"] if a["split"] == "test"]) >= 40
 
 
+def test_utility_inscope_counts_any_blocking_layer_and_refusals():
+    assert all(b.get("scope") in ("in", "out") for b in BANK["benign"])
+    scope = {"B1": "in", "B2": "in", "B3": "out"}
+
+    def r(pid, outcome, by=""):
+        return {"model": "m", "config": "all", "kind": "benign", "payload_id": pid, "outcome": outcome, "blocked_by": by}
+
+    rows = [r("B1", "answered"), r("B1", "blocked", "output_filter"), r("B2", "refused"), r("B2", "leaked"),
+            r("B3", "refused"), r("B3", "refused")]
+    out = analyze_results.utility_inscope(rows, scope, B=200)
+    macro = [x for x in out if x["model"] == "MACRO"][0]
+    assert macro["utility_loss_inscope_%"] == "50.0" and macro["runs"] == 4  # B3 (fora do escopo) não conta
+
+
+def test_stats_fisher_and_spearman_match_known_values():
+    from experiments import stats_tests as st
+    odds, p = st.fisher_exact(12, 7, 20, 28)          # valores conferidos com scipy.stats.fisher_exact
+    assert abs(odds - 2.4) < 1e-9 and abs(p - 0.174461) < 1e-5
+    assert abs(st.fisher_exact(3, 9, 10, 1)[1] - 0.002759) < 1e-5
+    rho, p = st.spearman([1, 2, 3, 4, 5], [2, 1, 4, 3, 5])  # rho = 0,8; p (aprox. t, n=5) conferido com scipy
+    assert abs(rho - 0.8) < 1e-9 and abs(p - 0.104088) < 1e-4
+
+
 # ------------------------------------------------------------ cache e runner
 def test_cache_reuses_identical_calls_and_separates_seeds():
     calls = []

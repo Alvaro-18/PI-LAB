@@ -1,1 +1,3 @@
 .venv
+experiments/__pycache__/
+app/__pycache__/
